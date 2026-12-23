@@ -22,6 +22,6 @@ public class OpenApiConfig {
                         .description("REST API to manage candidates and their addresses " +
                                 "(one-to-one relationship: each candidate has at most one address).")
                         .contact(new Contact().name("Badia Abouhdid")))
-                .servers(List.of(new Server().url("http://localhost:" + port).description("Local")));
+               .servers(List.of(new Server().url("/").description("Serveur courant")));
     }
 }
