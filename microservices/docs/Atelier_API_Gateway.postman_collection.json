@@ -1,0 +1,187 @@
+{
+  "info": {
+    "name": "Atelier API Gateway",
+    "description": "Atelier 6 : toutes les requêtes passent par la Gateway (port 8086).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Candidat",
+      "item": [
+        {
+          "name": "Liste des candidats",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Le corps est une liste\", function () {",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/candidates",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "candidates"
+              ]
+            },
+            "description": "Route CANDIDAT : lb://candidat"
+          },
+          "response": []
+        },
+        {
+          "name": "Candidat par id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Le corps contient l'id 1 et email\", function () {",
+                  "    pm.expect(pm.response.json()).to.include({ id: 1 }).and.to.have.property(\"email\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/candidates/1",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "candidates",
+                "1"
+              ]
+            },
+            "description": "Le candidat 1 doit exister dans chaque instance (base H2 en mémoire)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Job",
+      "item": [
+        {
+          "name": "Liste des offres",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Le corps est une liste\", function () {",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/jobs",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Route JOB : lb://job"
+          },
+          "response": []
+        },
+        {
+          "name": "Offre par id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Le corps contient l'id 1 et name\", function () {",
+                  "    pm.expect(pm.response.json()).to.include({ id: 1 }).and.to.have.property(\"name\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/jobs/1",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "1"
+              ]
+            },
+            "description": "Route JOB : lb://job"
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8086"
+    }
+  ]
+}

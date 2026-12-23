@@ -22,6 +22,6 @@ public class OpenApiConfig {
                         .description("REST API to manage jobs and their categories " +
                                 "(one category has many jobs, each job belongs to exactly one category).")
                         .contact(new Contact().name("Badia Abouhdid")))
-                .servers(List.of(new Server().url("http://localhost:" + port).description("Local")));
+               .servers(List.of(new Server().url("/").description("Serveur courant")));
     }
 }
