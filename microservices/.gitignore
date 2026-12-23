@@ -1,0 +1,10 @@
+target/
+node_modules/
+venv/
+.venv/
+__pycache__/
+.pytest_cache/
+.idea/
+*.iml
+.vscode/
+*.log

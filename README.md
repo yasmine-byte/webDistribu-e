@@ -209,3 +209,9 @@ Les tests d'intégration tournent sur une base H2 en mémoire (mode MySQL) : MyS
 ### Enseignante : [Badia Bouhdid](https://www.linkedin.com/in/badiabouhdid)
 
 Projet développé dans le cadre du module **Applications Web Distribuées**, à l'**École d'Ingénieurs ESPRIT**.
+
+---
+
+## 🧭 Microservices
+
+Les ateliers Eureka et Actuator sont dans [`microservices/`](microservices/README.md).
