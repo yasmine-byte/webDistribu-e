@@ -1,4 +1,4 @@
-# JobBoard : microservices (Eureka + Actuator)
+# JobBoard : microservices (Eureka + Actuator + API Gateway)
 
 Ateliers « Implémentation Eureka server » (partie 1) et « Observabilité avec Spring Boot Actuator » (partie 2).
 Module Architecture Web Distribuée, ESPRIT, 2026-2027.
@@ -8,6 +8,7 @@ Module Architecture Web Distribuée, ESPRIT, 2026-2027.
 | Microservice | Technologie | Port | Nom dans Eureka | Test rapide |
 |---|---|---|---|---|
 | eureka | Spring Boot | 8761 | (serveur) | http://localhost:8761 |
+| gateway | Spring Cloud Gateway | 8086 | GATEWAY | http://localhost:8086/swagger-ui.html |
 | candidat | Spring Boot + H2 | 8081 | CANDIDAT | `/api/candidates` |
 | job | Spring Boot + MySQL | 8082 | JOB | `/api/jobs` |
 | candidature | Spring Boot + MySQL | 8085 | CANDIDATURE | `/api/applications` |
@@ -26,6 +27,7 @@ Module Architecture Web Distribuée, ESPRIT, 2026-2027.
 .\mvnw.cmd -f candidat/pom.xml spring-boot:run
 .\mvnw.cmd -f job/pom.xml spring-boot:run
 .\mvnw.cmd -f candidature/pom.xml spring-boot:run
+.\mvnw.cmd -f gateway/pom.xml spring-boot:run
 ```
 ```powershell
 cd meeting
@@ -101,6 +103,20 @@ La capture a été prise juste après : COUNT y vaut 19, car les consultations d
 
 ![Métriques](docs/captures/4-metrics-candidat.png)
 
+## Atelier 6 : API Gateway
+
+La Gateway est le point d'entrée unique pour Candidat et Job. Elle trouve leurs adresses dans Eureka (`lb://`).
+
+| Chemin sur `http://localhost:8086` | Service | Load balancing |
+|---|---|---|
+| `/api/candidates/**`, `/api/addresses/**` | CANDIDAT | Random |
+| `/api/jobs/**`, `/api/categories/**` | JOB | Round Robin (par défaut) |
+| `/swagger-ui.html` | Documentation de Candidat et Job | |
+
+- **Tests Postman** : importer `docs/Atelier_API_Gateway.postman_collection.json`. La requête « Candidat par id »
+  demande un candidat d'id 1 dans chaque instance de Candidat (base H2 vide au démarrage).
+- **Rapport** : [`docs/Atelier6_API_Gateway_Rapport.docx`](../docs/Atelier6_API_Gateway_Rapport.docx)
+
 ## Tests
 ```powershell
 .\mvnw.cmd -f job/pom.xml test     # idem pour eureka, candidat, candidature
@@ -108,5 +124,6 @@ La capture a été prise juste après : COUNT y vaut 19, car les consultations d
 Meeting : `npm test`. Notification : `pip install -r requirements-dev.txt`, puis `pytest`. Ni MySQL ni Eureka ne sont nécessaires.
 
 ## Limites
+- La Gateway ne route que Candidat et Job : Candidature, Meeting et Notification s'appellent encore sur leur propre port.
 - Candidature ne vérifie pas encore que le candidat et l'offre existent : il faudra appeler CANDIDAT et JOB via Eureka.
 - Actuator est ouvert sans authentification : acceptable en local, à protéger en production.

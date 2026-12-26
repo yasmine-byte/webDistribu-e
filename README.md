@@ -11,6 +11,21 @@ C'est le **point de départ** avant la migration vers l'architecture microservic
 
 ---
 
+## 📖 Travaux par chapitre
+
+| Chapitre | Travail | Code | Documents |
+|---|---|---|---|
+| 1 | Prosit 1 : audit du monolithe JobBoard Symfony | [`prosit1-symfony/`](prosit1-symfony/README.md) | [Rapport](docs/Prosit1_JobBoard_Rapport.pdf), [présentation](docs/Prosit1_JobBoard_Presentation.pdf), [mots-clés](docs/Prosit1_JobBoard_Annexe_Mots_cles.pdf) |
+| 2 | Workshop 1 : API REST du monolithe Spring Boot | [`src/`](src) | [Compte rendu](docs/Workshop1_API_REST_JobBoard_avec_annexe.docx) |
+| 3 | Prosit 2 : conception des microservices | [`microservices/`](microservices/README.md) | [Dossier](docs/Prosit2_JobBoard_Dossier_Conception.pdf), [présentation](docs/Prosit2_JobBoard_Presentation.pdf) |
+| Ateliers | Eureka et Actuator | [`microservices/`](microservices/README.md) | [README](microservices/README.md) |
+| 5 | Atelier 6 : API Gateway | [`microservices/gateway/`](microservices/gateway) | [Rapport](docs/Atelier6_API_Gateway_Rapport.docx), [collection Postman](microservices/docs/Atelier_API_Gateway.postman_collection.json) |
+
+Les trois applications sont indépendantes : le monolithe Symfony (port 8000), le monolithe Spring Boot (port 8080)
+et les microservices (Gateway sur le port 8086). La suite de ce fichier décrit le monolithe Spring Boot.
+
+---
+
 ## 🧩 Modèle de données
 
 ```mermaid
@@ -214,4 +229,4 @@ Projet développé dans le cadre du module **Applications Web Distribuées**, à
 
 ## 🧭 Microservices
 
-Les ateliers Eureka et Actuator sont dans [`microservices/`](microservices/README.md).
+Les ateliers Eureka, Actuator et API Gateway sont dans [`microservices/`](microservices/README.md).
