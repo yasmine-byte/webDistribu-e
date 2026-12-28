@@ -1,4 +1,4 @@
-# JobBoard : microservices (Eureka + Actuator + API Gateway + OpenFeign)
+# JobBoard : microservices (Eureka + Actuator + API Gateway + OpenFeign + RabbitMQ)
 
 Ateliers « Implémentation Eureka server » (partie 1) et « Observabilité avec Spring Boot Actuator » (partie 2).
 Module Architecture Web Distribuée, ESPRIT, 2026-2027.
@@ -192,11 +192,79 @@ Appels Feign visibles dans la console de candidature :
 
 ![Appels Feign](docs/captures/9-appels-feign.png)
 
+## Atelier RabbitMQ : communication asynchrone
+
+À la création d'une offre, Job publie un message texte dans la queue `jobQueue`. Candidat le consomme et affiche une
+notification dans sa console. Les deux services ne s'appellent pas directement.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant J as job :8082
+    participant R as RabbitMQ :5672
+    participant K as candidat :8081
+    C->>J: POST /api/jobs
+    J->>J: enregistrement dans MySQL
+    J->>R: message dans jobQueue
+    J-->>C: 201 Created
+    R-->>K: message (tout de suite, ou au redémarrage de candidat)
+    K->>K: notification dans la console
+```
+
+| Classe | Service | Rôle |
+|---|---|---|
+| `producer/JobProducer` | job | Publie dans `jobQueue` avec `RabbitTemplate` |
+| `service/JobService` | job | `create()` enregistre l'offre, puis appelle le producteur |
+| `config/RabbitMQConfig` | candidat | Déclare la queue durable `jobQueue` |
+| `consumer/JobConsumer` | candidat | Écoute la queue avec `@RabbitListener` |
+
+**Installer RabbitMQ (Windows)** : installer Erlang, puis RabbitMQ. Ensuite, dans une invite de commande ouverte en
+administrateur, depuis le dossier `sbin` de RabbitMQ :
+```powershell
+.\rabbitmq-plugins.bat enable rabbitmq_management
+.\rabbitmq-service.bat start
+```
+Ou avec Docker, sans installer Erlang :
+```powershell
+docker run -d --name rabbitmq -p 127.0.0.1:5672:5672 -p 127.0.0.1:15672:15672 rabbitmq:4.3.9-management
+```
+Interface web : http://localhost:15672 (guest / guest).
+
+**Tester** : démarrer RabbitMQ, Eureka, **candidat** (il crée la queue), puis job. Importer
+`docs/Atelier_RabbitMQ.postman_collection.json` dans Postman et créer une offre. Pour voir l'intérêt de la queue, arrêter
+candidat, créer une autre offre : le message attend dans `jobQueue` (Ready). Il est affiché au redémarrage de candidat.
+
+### Résultats de l'atelier RabbitMQ
+Tests exécutés avec RabbitMQ 4.3.9 et MySQL 8.4 dans Docker :
+
+| Scénario | Réponse de job | `jobQueue` | Candidat |
+|---|---|---|---|
+| Créer une offre, candidat démarré | 201 | Ready 0, 1 consommateur | Notification affichée |
+| Créer une offre, candidat arrêté | 201 | Ready 1, 0 consommateur | (arrêté) |
+| Redémarrer candidat | | Ready 0, 1 consommateur | Notification affichée |
+| Créer une offre, RabbitMQ arrêté | 500 | | |
+
+Console de job :
+```
+Notification envoyée à RabbitMQ : Nouvelle offre disponible : Développeur Java
+```
+Console de candidat :
+```
+===========================
+   NOUVELLE NOTIFICATION   
+===========================
+Nouvelle offre disponible : Développeur Java
+===========================
+```
+
+**Si RabbitMQ est arrêté** : les deux services restent UP et les lectures fonctionnent, mais la création d'une offre
+échoue (erreur 500) et l'offre n'est pas enregistrée.
+
 ## Tests
 ```powershell
 .\mvnw.cmd -f job/pom.xml test     # idem pour eureka, candidat, candidature
 ```
-Meeting : `npm test`. Notification : `pip install -r requirements-dev.txt`, puis `pytest`. Ni MySQL ni Eureka ne sont nécessaires.
+Meeting : `npm test`. Notification : `pip install -r requirements-dev.txt`, puis `pytest`. Ni MySQL, ni Eureka, ni RabbitMQ ne sont nécessaires.
 
 ## Limites
 - La Gateway ne route que Candidat et Job : Candidature, Meeting et Notification s'appellent encore sur leur propre port.
