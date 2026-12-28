@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -45,6 +46,7 @@ public class AddressController {
         return addressService.findById(id);
     }
 
+    @PreAuthorize("hasRole('admin')")
     @PostMapping
     @Operation(summary = "Create an address", description = "Creates an address not yet linked to any candidate.")
     @ApiResponse(responseCode = "201", description = "Address created")
@@ -57,6 +59,7 @@ public class AddressController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @PreAuthorize("hasRole('admin')")
     @PutMapping("/{id}")
     @Operation(summary = "Update an address")
     @ApiResponse(responseCode = "200", description = "Address updated")
@@ -69,6 +72,7 @@ public class AddressController {
         return addressService.update(id, request);
     }
 
+    @PreAuthorize("hasRole('admin')")
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete an address", description = "If a candidate uses this address, it is unlinked first.")
     @ApiResponse(responseCode = "204", description = "Address deleted")

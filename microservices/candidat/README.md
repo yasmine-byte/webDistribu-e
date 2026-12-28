@@ -9,8 +9,12 @@ mvn spring-boot:run
 ```
 - Swagger UI: http://localhost:8081/swagger-ui.html
 - OpenAPI JSON: http://localhost:8081/v3/api-docs
-- H2 console: http://localhost:8081/h2 (user `Badia`, empty password; the JDBC URL is printed in the startup log
-  because `spring.datasource.url` is commented out. Uncomment it or set `jdbc:h2:mem:candidat` for a fixed URL.)
+- H2 console (`/h2`): no longer reachable from a browser, because it now requires a token.
+
+## Security
+Every `/api/**` request needs a Keycloak token (`Authorization: Bearer ...`), otherwise 401. Reading is allowed with any
+valid token of the realm; POST, PUT and DELETE need the `admin` role of the `candidat-service` client, otherwise 403.
+Actuator and Swagger stay open. Setup: [Atelier Keycloak 2](../README.md#atelier-keycloak-2--sécurisation-du-microservice-candidat).
 
 ## Endpoints
 | Method | Path | Description |
@@ -44,7 +48,7 @@ POST /api/candidates
 ## Structure
 ```
 com.awd.candidat
-├── config       OpenApiConfig (Swagger info)
+├── config       OpenApiConfig (Swagger info), SecurityConfig (token and roles)
 ├── controller   CandidateController, AddressController
 ├── dto          request/response records with validation + @Schema
 ├── entity       Candidate, Address (JPA)

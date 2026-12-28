@@ -65,6 +65,12 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, "Resource not found", "The remote resource does not exist");
     }
 
+    /** The remote service requires a token: it is missing, expired or invalid. */
+    @ExceptionHandler(FeignException.Unauthorized.class)
+    public ProblemDetail handleRemoteUnauthorized(FeignException.Unauthorized ex) {
+        return problem(HttpStatus.UNAUTHORIZED, "Unauthorized", "A valid Keycloak token is required");
+    }
+
     /** The remote service answered, but its JSON does not match the DTO. */
     @ExceptionHandler(DecodeException.class)
     public ProblemDetail handleDecode(DecodeException ex) {

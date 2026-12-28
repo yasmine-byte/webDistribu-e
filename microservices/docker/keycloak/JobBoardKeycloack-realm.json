@@ -1,0 +1,74 @@
+{
+  "realm": "JobBoardKeycloack",
+  "enabled": true,
+  "roles": {
+    "client": {
+      "candidat-service": [
+        {
+          "name": "admin"
+        },
+        {
+          "name": "user"
+        }
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "gateway",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "rootUrl": "http://localhost:8086",
+      "baseUrl": "http://localhost:8086",
+      "adminUrl": "http://localhost:8086",
+      "redirectUris": [
+        "http://localhost:8086/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8086"
+      ]
+    },
+    {
+      "clientId": "candidat-service",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [
+        "http://localhost:8081/*"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "ahmed",
+      "enabled": true,
+      "email": "ahmed@example.com",
+      "emailVerified": true,
+      "firstName": "Ahmed",
+      "lastName": "Test",
+      "clientRoles": {
+        "candidat-service": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "username": "amine",
+      "enabled": true,
+      "email": "amine@example.com",
+      "emailVerified": true,
+      "firstName": "Amine",
+      "lastName": "Test",
+      "clientRoles": {
+        "candidat-service": [
+          "user"
+        ]
+      }
+    }
+  ]
+}
