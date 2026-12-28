@@ -1,0 +1,431 @@
+{
+  "info": {
+    "name": "Atelier 3 - Communication synchrone OpenFeign",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0 - Creer un candidat",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8081/api/candidates",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstname\": \"Badia\",\n  \"lastname\": \"Abouhdid\",\n  \"email\": \"badia{{$timestamp}}@example.com\",\n  \"address\": { \"street\": \"Avenue Habib Bourguiba\", \"houseNumber\": \"12B\", \"zipCode\": \"1001\" }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('candidateId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Demo - Candidat lu via OpenFeign",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8085/mic3/candidature/candidat/{{candidateId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "1 - Postuler (201)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8085/mic3/candidature/applications",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"candidateId\": {{candidateId}},\n  \"jobId\": 5,\n  \"motivation\": \"Je souhaite rejoindre votre equipe.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('applicationId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 - Postuler deux fois (409)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8085/mic3/candidature/applications",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"candidateId\": {{candidateId}},\n  \"jobId\": 5,\n  \"motivation\": \"Je souhaite rejoindre votre equipe.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3a - Fermer le job 3",
+      "request": {
+        "method": "PATCH",
+        "header": [],
+        "url": "http://localhost:8082/api/jobs/3/availability?available=false"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3b - Postuler au job ferme (409)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8085/mic3/candidature/applications",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"candidateId\": {{candidateId}},\n  \"jobId\": 3,\n  \"motivation\": \"Je souhaite rejoindre votre equipe.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3c - Rouvrir le job 3",
+      "request": {
+        "method": "PATCH",
+        "header": [],
+        "url": "http://localhost:8082/api/jobs/3/availability?available=true"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 - Candidat inexistant (404)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8085/mic3/candidature/applications",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"candidateId\": 99999,\n  \"jobId\": 5,\n  \"motivation\": \"Je souhaite rejoindre votre equipe.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Regle 2 - Job inexistant (404)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8085/mic3/candidature/applications",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"candidateId\": {{candidateId}},\n  \"jobId\": 99999,\n  \"motivation\": \"Je souhaite rejoindre votre equipe.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Regle 5 - Date future (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8085/mic3/candidature/applications",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"candidateId\": {{candidateId}},\n  \"jobId\": 5,\n  \"motivation\": \"Je souhaite rejoindre votre equipe.\",\n  \"applicationDate\": \"2099-01-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Candidature enrichie",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8085/mic3/candidature/applications/{{applicationId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Liste filtree",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8085/mic3/candidature/applications?candidateId={{candidateId}}&jobId=5"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Modifier la motivation",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8085/mic3/candidature/applications/{{applicationId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"motivation\": \"Nouvelle motivation\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Retirer la candidature",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "http://localhost:8085/mic3/candidature/applications/{{applicationId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 - Service candidat arrete (503) : arreter candidat avant",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8085/mic3/candidature/applications",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"candidateId\": {{candidateId}},\n  \"jobId\": 5,\n  \"motivation\": \"Je souhaite rejoindre votre equipe.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 503', () => pm.response.to.have.status(503));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "candidateId",
+      "value": "1"
+    },
+    {
+      "key": "applicationId",
+      "value": "1"
+    }
+  ]
+}

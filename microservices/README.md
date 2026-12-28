@@ -1,4 +1,4 @@
-# JobBoard : microservices (Eureka + Actuator + API Gateway)
+# JobBoard : microservices (Eureka + Actuator + API Gateway + OpenFeign)
 
 Ateliers « Implémentation Eureka server » (partie 1) et « Observabilité avec Spring Boot Actuator » (partie 2).
 Module Architecture Web Distribuée, ESPRIT, 2026-2027.
@@ -11,7 +11,7 @@ Module Architecture Web Distribuée, ESPRIT, 2026-2027.
 | gateway | Spring Cloud Gateway | 8086 | GATEWAY | http://localhost:8086/swagger-ui.html |
 | candidat | Spring Boot + H2 | 8081 | CANDIDAT | `/api/candidates` |
 | job | Spring Boot + MySQL | 8082 | JOB | `/api/jobs` |
-| candidature | Spring Boot + MySQL | 8085 | CANDIDATURE | `/api/applications` |
+| candidature | Spring Boot + MySQL | 8085 | CANDIDATURE | `/mic3/candidature/applications` |
 | meeting | Node.js / Express | 8083 | MEETING | `/api/meetings/hello` |
 | notification | Python / FastAPI | 8084 | NOTIFICATION | `/api/notifications/hello` |
 
@@ -117,6 +117,81 @@ La Gateway est le point d'entrée unique pour Candidat et Job. Elle trouve leurs
   demande un candidat d'id 1 dans chaque instance de Candidat (base H2 vide au démarrage).
 - **Rapport** : [`docs/Atelier6_API_Gateway_Rapport.docx`](../docs/Atelier6_API_Gateway_Rapport.docx)
 
+## Atelier 3 : communication synchrone (OpenFeign)
+
+Une candidature relie un candidat et une offre, stockés par CANDIDAT et JOB. Candidature les demande par HTTP avec
+OpenFeign, en utilisant leur nom Eureka : aucune URL ni port dans le code.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as candidature :8085
+    participant E as Eureka :8761
+    participant K as candidat :8081
+    participant J as job :8082
+    A-->>E: copie du registre (toutes les 30 s)
+    C->>A: POST /mic3/candidature/applications
+    A->>K: GET http://CANDIDAT/api/candidates/{id}
+    K-->>A: candidat (JSON vers Candidate)
+    A->>J: GET http://JOB/api/jobs/{id}
+    J-->>A: offre (JSON vers JobDto)
+    A-->>C: 201 Created
+```
+
+- **Clients Feign** : `CandidatClient` et `JobClient`, dans `candidature/.../client`.
+- **Délais** : 2 s pour se connecter, 5 s pour lire la réponse, puis 503.
+- **Logs** : chaque appel apparaît dans la console de candidature (`---> GET http://CANDIDAT/...`).
+
+| Méthode | URL sur `http://localhost:8085` | Description |
+|---|---|---|
+| GET | `/mic3/candidature/candidat/{id}` | Démonstration : un candidat lu dans CANDIDAT |
+| GET | `/mic3/candidature/applications?candidateId=&jobId=` | Liste (filtres optionnels) |
+| GET | `/mic3/candidature/applications/{id}` | Une candidature avec son candidat et son offre (2 appels Feign) |
+| POST | `/mic3/candidature/applications` | Postuler |
+| PUT | `/mic3/candidature/applications/{id}` | Modifier la motivation ou la date |
+| DELETE | `/mic3/candidature/applications/{id}` | Retirer une candidature |
+
+| Situation | Réponse |
+|---|---|
+| Motivation absente, ou `applicationDate` dans le futur | 400 |
+| Candidat ou offre introuvable (`FeignException.NotFound`) | 404 |
+| Offre fermée, ou candidat ayant déjà postulé à cette offre | 409 |
+| Réponse JSON illisible (`DecodeException`) | 502 |
+| Service arrêté ou absent d'Eureka (`RetryableException`, `FeignException`) | 503 |
+
+**Tester** : réimporter `candidature/database/candidature_db.sql` (la motivation est devenue obligatoire), démarrer
+Eureka, candidat et job, puis candidature. Quand CANDIDAT et JOB sont visibles dans Eureka, importer
+`docs/Atelier_OpenFeign.postman_collection.json` dans Postman et lancer les requêtes dans l'ordre.
+La base H2 de Candidat est vide au démarrage : la première requête crée un candidat.
+Pour le cas 503, arrêter candidat et lancer la dernière requête.
+
+### Résultats
+Scénarios exécutés avec les vrais services, sur la base MySQL :
+
+| Scénario | Résultat |
+|---|---|
+| Postuler avec un candidat et une offre existants | 201 |
+| Postuler une deuxième fois à la même offre | 409 |
+| Fermer l'offre 3, puis postuler | 409 |
+| Postuler avec un candidat inexistant | 404 |
+| Arrêter candidat, puis postuler | 503 |
+
+CANDIDAT, JOB et CANDIDATURE enregistrés dans Eureka :
+
+![Eureka](docs/captures/6-eureka-openfeign.png)
+
+Candidature créée (201) :
+
+![POST 201](docs/captures/7-candidature-201.png)
+
+Deuxième candidature à la même offre (409) :
+
+![POST 409](docs/captures/8-candidature-409.png)
+
+Appels Feign visibles dans la console de candidature :
+
+![Appels Feign](docs/captures/9-appels-feign.png)
+
 ## Tests
 ```powershell
 .\mvnw.cmd -f job/pom.xml test     # idem pour eureka, candidat, candidature
@@ -125,5 +200,5 @@ Meeting : `npm test`. Notification : `pip install -r requirements-dev.txt`, puis
 
 ## Limites
 - La Gateway ne route que Candidat et Job : Candidature, Meeting et Notification s'appellent encore sur leur propre port.
-- Candidature ne vérifie pas encore que le candidat et l'offre existent : il faudra appeler CANDIDAT et JOB via Eureka.
+- Supprimer un candidat ou une offre ne supprime pas ses candidatures : lire une telle candidature répond 404.
 - Actuator est ouvert sans authentification : acceptable en local, à protéger en production.
