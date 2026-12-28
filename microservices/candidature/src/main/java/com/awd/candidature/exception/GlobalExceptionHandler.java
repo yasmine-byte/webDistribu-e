@@ -1,5 +1,9 @@
 package com.awd.candidature.exception;
 
+import feign.FeignException;
+import feign.codec.DecodeException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -15,6 +19,8 @@ import java.util.Map;
 /** Returns errors as RFC 7807 "application/problem+json" bodies. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleNotFound(ResourceNotFoundException ex) {
@@ -51,6 +57,30 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         return problem(HttpStatus.BAD_REQUEST, "Invalid parameter",
                 "Parameter '" + ex.getName() + "' has an invalid value: " + ex.getValue());
+    }
+
+    /** The remote service answered 404. */
+    @ExceptionHandler(FeignException.NotFound.class)
+    public ProblemDetail handleRemoteNotFound(FeignException.NotFound ex) {
+        return problem(HttpStatus.NOT_FOUND, "Resource not found", "The remote resource does not exist");
+    }
+
+    /** The remote service answered, but its JSON does not match the DTO. */
+    @ExceptionHandler(DecodeException.class)
+    public ProblemDetail handleDecode(DecodeException ex) {
+        log.warn("Unreadable remote response: {}", ex.getMessage());
+        return problem(HttpStatus.BAD_GATEWAY, "Bad gateway", "A remote service returned an unreadable response");
+    }
+
+    /**
+     * Service stopped (RetryableException, a subclass of FeignException), absent from Eureka,
+     * or failing with another error.
+     */
+    @ExceptionHandler(FeignException.class)
+    public ProblemDetail handleRemoteUnavailable(FeignException ex) {
+        log.warn("Remote call failed: {}", ex.getMessage());
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service unavailable",
+                "A remote service is unavailable, try again later");
     }
 
     private ProblemDetail problem(HttpStatus status, String title, String detail) {

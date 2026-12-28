@@ -60,6 +60,12 @@
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
         </dependency>
 
+        <!-- OpenFeign: calls CANDIDAT and JOB by their Eureka name -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
+        </dependency>
+
         <!-- Actuator: /actuator/health, /info, /metrics, /loggers -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

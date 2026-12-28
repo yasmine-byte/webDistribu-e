@@ -20,7 +20,7 @@ public class Application {
     @Column(name = "application_date", nullable = false)
     private LocalDate applicationDate;
 
-    @Column(length = 2000)
+    @Column(nullable = false, length = 2000)
     private String motivation;
 
     @Column(name = "candidate_id", nullable = false)

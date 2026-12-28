@@ -12,7 +12,7 @@ DROP TABLE IF EXISTS application;
 CREATE TABLE application (
     id               BIGINT        NOT NULL AUTO_INCREMENT,
     application_date DATE          NOT NULL,
-    motivation       VARCHAR(2000) NULL,
+    motivation       VARCHAR(2000) NOT NULL,
     candidate_id     BIGINT        NOT NULL,
     job_id           BIGINT        NOT NULL,
     CONSTRAINT pk_application PRIMARY KEY (id),

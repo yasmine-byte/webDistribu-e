@@ -20,6 +20,7 @@ C'est le **point de départ** avant la migration vers l'architecture microservic
 | 3 | Prosit 2 : conception des microservices | [`microservices/`](microservices/README.md) | [Dossier](docs/Prosit2_JobBoard_Dossier_Conception.pdf), [présentation](docs/Prosit2_JobBoard_Presentation.pdf) |
 | Ateliers | Eureka et Actuator | [`microservices/`](microservices/README.md) | [README](microservices/README.md) |
 | 5 | Atelier 6 : API Gateway | [`microservices/gateway/`](microservices/gateway) | [Rapport](docs/Atelier6_API_Gateway_Rapport.docx), [collection Postman](microservices/docs/Atelier_API_Gateway.postman_collection.json) |
+| 6 | Atelier 3 : communication synchrone (Eureka + OpenFeign) | [`microservices/candidature/`](microservices/candidature) | [README](microservices/README.md#atelier-3--communication-synchrone-openfeign), [collection Postman](microservices/docs/Atelier_OpenFeign.postman_collection.json) |
 
 Les trois applications sont indépendantes : le monolithe Symfony (port 8000), le monolithe Spring Boot (port 8080)
 et les microservices (Gateway sur le port 8086). La suite de ce fichier décrit le monolithe Spring Boot.
