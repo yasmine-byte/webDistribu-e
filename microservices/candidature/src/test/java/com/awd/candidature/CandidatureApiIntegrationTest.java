@@ -111,6 +111,12 @@ class CandidatureApiIntegrationTest {
     }
 
     @Test
+    void missingTokenReturns401() throws Exception {
+        when(candidatClient.findById(5L)).thenThrow(new FeignException.Unauthorized("401", REQUEST, null, null));
+        apply(5, 1).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void readUpdateFilterAndDelete() throws Exception {
         apply(1, 1).andExpect(status().isCreated());
         long id = repository.findAll().get(0).getId();

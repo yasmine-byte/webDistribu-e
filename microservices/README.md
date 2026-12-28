@@ -9,7 +9,7 @@ Module Architecture Web Distribuée, ESPRIT, 2026-2027.
 |---|---|---|---|---|
 | eureka | Spring Boot | 8761 | (serveur) | http://localhost:8761 |
 | gateway | Spring Cloud Gateway | 8086 | GATEWAY | `/api/candidates` (token requis) |
-| candidat | Spring Boot + H2 | 8081 | CANDIDAT | `/api/candidates` |
+| candidat | Spring Boot + H2 | 8081 | CANDIDAT | `/api/candidates` (token requis) |
 | job | Spring Boot + MySQL | 8082 | JOB | `/api/jobs` |
 | candidature | Spring Boot + MySQL | 8085 | CANDIDATURE | `/mic3/candidature/applications` |
 | meeting | Node.js / Express | 8083 | MEETING | `/api/meetings/hello` |
@@ -166,6 +166,8 @@ Eureka, candidat et job, puis candidature. Quand CANDIDAT et JOB sont visibles d
 `docs/Atelier_OpenFeign.postman_collection.json` dans Postman et lancer les requêtes dans l'ordre.
 La base H2 de Candidat est vide au démarrage : la première requête crée un candidat.
 Pour le cas 503, arrêter candidat et lancer la dernière requête.
+Depuis l'[atelier Keycloak 2](#atelier-keycloak-2--sécurisation-du-microservice-candidat), la variable `access_token` de la
+collection doit contenir un token de `ahmed` (admin).
 
 ### Résultats
 Scénarios exécutés avec les vrais services, sur la base MySQL :
@@ -330,14 +332,59 @@ et lancer les requêtes dans l'ordre. Ne pas committer le secret.
 **Conséquence** : toutes les routes de la Gateway exigent un token, y compris `/swagger-ui.html` et la collection de
 l'atelier 6. Le Swagger de chaque service reste accessible sur son propre port.
 
+## Atelier Keycloak 2 : sécurisation du microservice Candidat
+
+Candidat vérifie maintenant lui-même le token, même quand il est appelé directement sur le port 8081. Il lit aussi les
+rôles du client Keycloak `candidat-service` pour décider qui peut modifier les données.
+
+| Requête sur `/api/candidates` et `/api/addresses` | Sans token valide | `user` (amine) | `admin` (ahmed) |
+|---|---|---|---|
+| GET | 401 | 200 | 200 |
+| POST, PUT, DELETE | 401 | 403 | autorisé |
+
+La lecture accepte tout token valide du realm, y compris celui du client `gateway` de l'atelier précédent, qui n'a pas de rôle.
+`/actuator/**` et Swagger restent ouverts. La console H2 (`/h2`) n'est plus accessible depuis le navigateur.
+
+| Fichier | Ajout |
+|---|---|
+| `candidat/pom.xml` | `security` et `oauth2-resource-server` (qui contient déjà `spring-security-oauth2-jose`) |
+| `candidat/.../config/SecurityConfig.java` | Token obligatoire, lecture des rôles dans `resource_access.candidat-service.roles` |
+| `candidat/.../controller/*.java` | `@PreAuthorize("hasRole('admin')")` sur les méthodes d'écriture |
+| `candidat/.../application.properties` | `issuer-uri` et `jwk-set-uri` |
+| `candidature/.../client/TokenRelayInterceptor.java` | Transmet le token reçu dans les appels Feign, sinon Candidat répond 401 |
+
+**Adaptations de l'énoncé à notre projet**
+
+| Énoncé | Ici | Raison |
+|---|---|---|
+| Realm `Job_Board_Realm` | `JobBoardKeycloack` | La Gateway et Candidat doivent accepter le même token, donc le même émetteur |
+| Keycloak sur 8080, Candidat sur 8088 | 8089 et 8081 | Ports de notre projet |
+| `jwt(Customizer.withDefaults())` | Convertisseur de rôles | Par défaut, Spring ne lit pas les rôles de Keycloak |
+
+### 1. Configurer Keycloak
+Dans le realm `JobBoardKeycloack` :
+1. **Clients > Create client** : Client ID `candidat-service`. Client authentication **On** ; Standard flow,
+   **Direct access grants** et Service accounts roles cochés.
+2. **Clients > candidat-service > Roles** : créer `admin` et `user`.
+3. **Users > Create new user** : `ahmed` et `amine`, avec email, prénom et nom (sinon Keycloak peut répondre
+   « Account is not fully set up »). Onglet **Credentials** : définir un mot de passe, **Temporary** sur Off.
+4. **Users > Role mapping > Assign role > Client roles** : `candidat-service admin` à ahmed, `candidat-service user` à amine.
+
+### 2. Tester
+Démarrer Eureka, candidat et gateway. Importer `docs/Atelier_Keycloak_Candidat.postman_collection.json` dans Postman,
+renseigner `client_secret` (onglet Credentials du client `candidat-service`), `password_ahmed` et `password_amine`, puis
+lancer les requêtes dans l'ordre. Ne pas committer ces valeurs.
+
+Dans Swagger (http://localhost:8081/swagger-ui.html), coller le token dans **Authorize**.
+
 ## Tests
 ```powershell
 .\mvnw.cmd -f job/pom.xml test     # idem pour eureka, candidat, candidature
 ```
-Meeting : `npm test`. Notification : `pip install -r requirements-dev.txt`, puis `pytest`. Ni MySQL, ni Eureka, ni RabbitMQ ne sont nécessaires.
+Meeting : `npm test`. Notification : `pip install -r requirements-dev.txt`, puis `pytest`. Ni MySQL, ni Eureka, ni RabbitMQ, ni Keycloak ne sont nécessaires.
 
 ## Limites
 - La Gateway ne route que Candidat et Job : Candidature, Meeting et Notification s'appellent encore sur leur propre port.
 - Supprimer un candidat ou une offre ne supprime pas ses candidatures : lire une telle candidature répond 404.
-- Seule la Gateway vérifie le token : un service appelé directement sur son port (8081, 8082...) reste ouvert.
+- Seuls la Gateway et Candidat vérifient le token : les autres services, appelés directement sur leur port, restent ouverts.
 - Actuator est ouvert sans authentification : acceptable en local, à protéger en production.

@@ -418,7 +418,21 @@
       ]
     }
   ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
   "variable": [
+    {
+      "key": "access_token",
+      "value": ""
+    },
     {
       "key": "candidateId",
       "value": "1"
