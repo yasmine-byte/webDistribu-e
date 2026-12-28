@@ -24,6 +24,8 @@ C'est le **point de départ** avant la migration vers l'architecture microservic
 | 7 | Atelier RabbitMQ : communication asynchrone | [`job`](microservices/job) (producteur), [`candidat`](microservices/candidat) (consommateur) | [README](microservices/README.md#atelier-rabbitmq--communication-asynchrone), [collection Postman](microservices/docs/Atelier_RabbitMQ.postman_collection.json) |
 | 8 | Atelier Keycloak : sécurisation de l'API Gateway | [`microservices/gateway/`](microservices/gateway) | [README](microservices/README.md#atelier-keycloak--sécurisation-de-lapi-gateway), [collection Postman](microservices/docs/Atelier_Keycloak.postman_collection.json) |
 | 8 | Atelier Keycloak 2 : sécurisation du microservice Candidat | [`microservices/candidat/`](microservices/candidat) | [README](microservices/README.md#atelier-keycloak-2--sécurisation-du-microservice-candidat), [collection Postman](microservices/docs/Atelier_Keycloak_Candidat.postman_collection.json) |
+| 9 | Atelier Docker 1 : dockerisation d'un microservice | `Dockerfile` de chaque service, par exemple [`candidat`](microservices/candidat/Dockerfile) | [README](microservices/README.md#atelier-docker-1--dockerisation-dun-microservice) |
+| 9 | Atelier Docker 2 : application multi-conteneurs | [`docker-compose.yml`](microservices/docker-compose.yml) | [README](microservices/README.md#atelier-docker-2--application-multi-conteneurs-docker-compose) |
 
 Les trois applications sont indépendantes : le monolithe Symfony (port 8000), le monolithe Spring Boot (port 8080)
 et les microservices (Gateway sur le port 8086). La suite de ce fichier décrit le monolithe Spring Boot.

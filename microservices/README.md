@@ -1,4 +1,4 @@
-# JobBoard : microservices (Eureka + Actuator + API Gateway + OpenFeign + RabbitMQ + Keycloak)
+# JobBoard : microservices (Eureka + Actuator + API Gateway + OpenFeign + RabbitMQ + Keycloak + Docker)
 
 Ateliers « Implémentation Eureka server » (partie 1) et « Observabilité avec Spring Boot Actuator » (partie 2).
 Module Architecture Web Distribuée, ESPRIT, 2026-2027.
@@ -376,6 +376,134 @@ renseigner `client_secret` (onglet Credentials du client `candidat-service`), `p
 lancer les requêtes dans l'ordre. Ne pas committer ces valeurs.
 
 Dans Swagger (http://localhost:8081/swagger-ui.html), coller le token dans **Authorize**.
+
+## Atelier Docker 1 : dockerisation d'un microservice
+
+Chaque service Spring Boot a son `Dockerfile`, à la racine de son dossier. Celui de Candidat :
+```dockerfile
+FROM eclipse-temurin:17
+EXPOSE 8081
+ADD target/candidat-0.0.1-SNAPSHOT.jar candidat.jar
+ENTRYPOINT ["java", "-jar", "candidat.jar"]
+```
+
+| Instruction | Rôle |
+|---|---|
+| `FROM` | Image de base : Java 17 |
+| `EXPOSE` | Port de l'application dans le conteneur (documentation, ne publie rien) |
+| `ADD` | Copie le jar généré par Maven dans l'image |
+| `ENTRYPOINT` | Commande exécutée au démarrage du conteneur |
+
+### Image et conteneur en local
+```powershell
+.\mvnw.cmd -f candidat/pom.xml clean install
+docker build -t candidat ./candidat
+docker run -d -p 8083:8081 --name candidatContainer candidat
+```
+`8083` est le port sur la machine, `8081` celui de l'application dans le conteneur. Tester http://localhost:8083/swagger-ui.html
+et http://localhost:8083/actuator/health. `/api/candidates` répond **401** : ce service exige un token depuis le chapitre 8,
+et ce conteneur seul ne peut pas joindre Keycloak. Pour l'essai complet, voir l'atelier Docker 2.
+
+L'erreur de connexion à Eureka dans `docker logs candidatContainer` est normale : le conteneur est seul.
+Ensuite : `docker rm -f candidatContainer`.
+
+### Docker Hub
+Remplacer `<username>` par son nom d'utilisateur Docker Hub :
+```powershell
+docker login
+docker tag candidat <username>/candidat:1.0
+docker push <username>/candidat:1.0
+```
+
+### KillerCoda
+Sur https://killercoda.com : **Playgrounds > Ubuntu**, puis :
+```bash
+docker pull <username>/candidat:1.0
+docker run -d -p 8082:8081 --name candidat1 <username>/candidat:1.0
+docker ps
+curl http://localhost:8082/actuator/health
+curl -i http://localhost:8082/api/candidates    # 401 : token requis
+```
+Dans le navigateur : menu en haut à droite > **Traffic / Ports** > port `8082` > Access, puis ajouter `/swagger-ui.html`.
+
+## Atelier Docker 2 : application multi-conteneurs (docker-compose)
+
+[`docker-compose.yml`](docker-compose.yml) construit les images et lance 8 conteneurs avec une seule commande.
+
+| Conteneur | Port | Rôle |
+|---|---|---|
+| eureka | 8761 | Registre |
+| gateway | 8086 | Point d'entrée |
+| candidat, job, candidature | 8081, 8082, 8085 | Microservices |
+| mysqldb | 3307 | Bases `job_db` et `candidature_db`, créées au premier démarrage |
+| rabbitmq | 5672, 15672 | Queue `jobQueue` (guest / guest) |
+| keycloak | 8089 | Tokens (admin / admin), realm `JobBoardKeycloack` importé au premier démarrage |
+
+Meeting et Notification n'y sont pas : leur code cherche Eureka sur `localhost`, ce qui ne fonctionne pas dans un conteneur.
+
+**Adaptations de l'énoncé à notre projet**
+
+| Énoncé | Ici | Raison |
+|---|---|---|
+| Serveur de configuration | Absent | Notre projet n'en a pas |
+| Changer `localhost` dans `application.properties` | Variables d'environnement dans `docker-compose.yml` | Les services démarrent toujours aussi sans Docker |
+| `mysql:5.6` sur 3306 | `mysql:8.4` sur 3307 | 5.6 n'est plus maintenu ; 3306 est le port de XAMPP |
+| `depends_on` simple | Avec `condition: service_healthy` | Job s'arrête si MySQL n'est pas encore prêt |
+| Realm exporté puis importé à la main | [`JobBoardKeycloack-realm.json`](docker/keycloak/JobBoardKeycloack-realm.json) importé par `--import-realm` | Aucune étape manuelle |
+| `version: '3.9'` | Absent | Obsolète, Docker Compose affiche un avertissement |
+
+### 1. Lancer
+Arrêter d'abord les services, RabbitMQ et Keycloak lancés sans Docker : ils utilisent les mêmes ports.
+```powershell
+foreach ($m in "eureka","candidat","job","candidature","gateway") { .\mvnw.cmd -f $m/pom.xml clean package -DskipTests }
+docker compose up -d --build
+docker compose ps
+```
+Les cinq services Java mettent environ une minute à apparaître dans http://localhost:8761 (sauf eureka, qui est le serveur).
+
+### 2. Préparer Keycloak
+Le fichier du realm contient les clients, les rôles et les utilisateurs, mais **ni mot de passe ni secret**. Une seule fois,
+dans http://localhost:8089 (admin / admin), realm `JobBoardKeycloack` :
+1. **Users** > ahmed, puis amine > **Credentials** > Set password, **Temporary** sur Off.
+2. **Clients** > gateway, puis candidat-service > **Credentials** : copier le Client Secret.
+
+Pour utiliser son propre realm, l'exporter avec Keycloak local arrêté, puis l'importer par **Create realm > Browse**
+(supprimer d'abord celui du même nom) :
+```powershell
+.\bin\kc.bat export --realm JobBoardKeycloack --file JobBoardKeycloack-export.json
+```
+Ne pas committer cet export : il contient les secrets.
+
+### 3. Tester
+Les collections Postman de `docs/` fonctionnent sans changement, car les ports sont les mêmes : `Atelier_Keycloak`,
+`Atelier_Keycloak_Candidat`, `Atelier_RabbitMQ` et `Atelier_OpenFeign`. Les notifications RabbitMQ s'affichent avec
+`docker compose logs candidat`.
+
+| Commande | Effet |
+|---|---|
+| `docker compose logs -f job` | Logs d'un service |
+| `docker compose down` | Supprime les conteneurs, garde les données |
+| `docker compose down -v` | Supprime aussi les bases et le realm |
+
+### 4. Docker Hub et KillerCoda
+```powershell
+docker login
+$env:DOCKERHUB_USER = "<username>"
+docker compose build
+docker compose push
+```
+Sur KillerCoda, cloner le projet évite de recopier le fichier, le script SQL et le realm. `--no-build` utilise les images
+de Docker Hub sans avoir à supprimer les lignes `build` :
+```bash
+git clone -b chapitre-9 https://github.com/yasmine-byte/webDistribu-e.git
+cd webDistribu-e/microservices
+export DOCKERHUB_USER=<username>
+docker compose pull
+docker compose up -d --no-build
+docker ps
+```
+Ouvrir ensuite le port `8761` dans **Traffic / Ports**. Demander les tokens avec `curl` depuis le terminal
+(`http://localhost:8089/...`) : par l'adresse publique, l'émetteur du token serait différent et la Gateway le refuserait.
 
 ## Tests
 ```powershell

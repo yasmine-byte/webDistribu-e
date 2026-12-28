@@ -1,0 +1,131 @@
+# Chapitre 9 : lance toute l'application avec "docker compose up -d --build".
+# Dans le reseau Docker, un conteneur en appelle un autre par son nom de service (eureka, mysqldb...),
+# jamais par localhost : les variables ci-dessous remplacent les valeurs des application.properties.
+name: jobboard
+
+services:
+  eureka:
+    build: ./eureka
+    image: ${DOCKERHUB_USER:-jobboard}/eureka:1.0
+    container_name: eureka
+    ports:
+      - "8761:8761"
+
+  candidat:
+    build: ./candidat
+    image: ${DOCKERHUB_USER:-jobboard}/candidat:1.0
+    container_name: candidat
+    ports:
+      - "8081:8081"
+    depends_on:
+      eureka:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      # issuer-uri reste sur localhost:8089 (adresse utilisee par Postman pour demander le token),
+      # mais les cles publiques se lisent par le reseau Docker
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8089/realms/JobBoardKeycloack/protocol/openid-connect/certs
+
+  job:
+    build: ./job
+    image: ${DOCKERHUB_USER:-jobboard}/job:1.0
+    container_name: job
+    ports:
+      - "8082:8082"
+    depends_on:
+      eureka:
+        condition: service_started
+      mysqldb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysqldb:3306/job_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+
+  candidature:
+    build: ./candidature
+    image: ${DOCKERHUB_USER:-jobboard}/candidature:1.0
+    container_name: candidature
+    ports:
+      - "8085:8085"
+    depends_on:
+      eureka:
+        condition: service_started
+      mysqldb:
+        condition: service_healthy
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysqldb:3306/candidature_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+
+  gateway:
+    build: ./gateway
+    image: ${DOCKERHUB_USER:-jobboard}/gateway:1.0
+    container_name: gateway
+    ports:
+      - "8086:8086"
+    depends_on:
+      - eureka
+      - keycloak
+      - candidat
+      - job
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8089/realms/JobBoardKeycloack/protocol/openid-connect/certs
+
+  mysqldb:
+    image: mysql:8.4
+    container_name: mysqldb
+    # 3307 sur la machine : le port 3306 est celui de XAMPP
+    ports:
+      - "3307:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Executes une seule fois, quand le volume est vide
+      - ./job/database/job_db.sql:/docker-entrypoint-initdb.d/1-job_db.sql:ro
+      - ./candidature/database/candidature_db.sql:/docker-entrypoint-initdb.d/2-candidature_db.sql:ro
+    healthcheck:
+      # 127.0.0.1 force TCP : le serveur temporaire d'initialisation n'ecoute que sur le socket
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:4.3.9-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.0
+    container_name: keycloak
+    command: start-dev --http-port=8089 --import-realm
+    ports:
+      - "8089:8089"
+    environment:
+      - KC_BOOTSTRAP_ADMIN_USERNAME=admin
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=admin
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      # Importe au premier demarrage, ignore si le realm existe deja
+      - ./docker/keycloak:/opt/keycloak/data/import:ro
+
+volumes:
+  mysql_data:
+  keycloak_data:
