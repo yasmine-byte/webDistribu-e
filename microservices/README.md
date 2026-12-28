@@ -1,4 +1,4 @@
-# JobBoard : microservices (Eureka + Actuator + API Gateway + OpenFeign + RabbitMQ)
+# JobBoard : microservices (Eureka + Actuator + API Gateway + OpenFeign + RabbitMQ + Keycloak)
 
 Ateliers « Implémentation Eureka server » (partie 1) et « Observabilité avec Spring Boot Actuator » (partie 2).
 Module Architecture Web Distribuée, ESPRIT, 2026-2027.
@@ -8,7 +8,7 @@ Module Architecture Web Distribuée, ESPRIT, 2026-2027.
 | Microservice | Technologie | Port | Nom dans Eureka | Test rapide |
 |---|---|---|---|---|
 | eureka | Spring Boot | 8761 | (serveur) | http://localhost:8761 |
-| gateway | Spring Cloud Gateway | 8086 | GATEWAY | http://localhost:8086/swagger-ui.html |
+| gateway | Spring Cloud Gateway | 8086 | GATEWAY | `/api/candidates` (token requis) |
 | candidat | Spring Boot + H2 | 8081 | CANDIDAT | `/api/candidates` |
 | job | Spring Boot + MySQL | 8082 | JOB | `/api/jobs` |
 | candidature | Spring Boot + MySQL | 8085 | CANDIDATURE | `/mic3/candidature/applications` |
@@ -112,6 +112,8 @@ La Gateway est le point d'entrée unique pour Candidat et Job. Elle trouve leurs
 | `/api/candidates/**`, `/api/addresses/**` | CANDIDAT | Random |
 | `/api/jobs/**`, `/api/categories/**` | JOB | Round Robin (par défaut) |
 | `/swagger-ui.html` | Documentation de Candidat et Job | |
+
+Depuis l'[atelier Keycloak](#atelier-keycloak--sécurisation-de-lapi-gateway), ces chemins exigent un token.
 
 - **Tests Postman** : importer `docs/Atelier_API_Gateway.postman_collection.json`. La requête « Candidat par id »
   demande un candidat d'id 1 dans chaque instance de Candidat (base H2 vide au démarrage).
@@ -260,6 +262,74 @@ Nouvelle offre disponible : Développeur Java
 **Si RabbitMQ est arrêté** : les deux services restent UP et les lectures fonctionnent, mais la création d'une offre
 échoue (erreur 500) et l'offre n'est pas enregistrée.
 
+## Atelier Keycloak : sécurisation de l'API Gateway
+
+La Gateway est un **OAuth2 Resource Server** : elle vérifie la signature, l'émetteur et l'expiration du JWT émis par
+Keycloak avant de router la requête. Sans token valide, elle répond **401** et le microservice n'est pas appelé.
+
+```mermaid
+sequenceDiagram
+    participant P as Postman
+    participant K as Keycloak :8089
+    participant G as gateway :8086
+    participant C as candidat :8081
+    P->>G: GET /api/candidates (sans token)
+    G-->>P: 401 Unauthorized
+    P->>K: POST /token (client_id, client_secret)
+    K-->>P: access token (JWT)
+    P->>G: GET /api/candidates + Authorization: Bearer
+    G->>K: clés publiques (JWKS)
+    G->>C: GET /api/candidates
+    C-->>P: 200 OK (via la Gateway)
+```
+
+| Fichier de `gateway` | Ajout |
+|---|---|
+| `pom.xml` | `webflux`, `oauth2-resource-server` et `security` |
+| `SecurityConfig.java` | `/eureka/**` ouvert, toutes les autres routes exigent un JWT |
+| `application.properties` | `issuer-uri` du realm `JobBoardKeycloack` |
+
+**Adaptations de l'énoncé à notre projet**
+
+| Énoncé | Ici | Raison |
+|---|---|---|
+| Gateway sur 8093 | 8086 | Port de notre Gateway ; 8093 sert à la deuxième instance de Meeting |
+| `/candidats` | `/api/candidates` | Chemin de notre microservice Candidat |
+| `spring-boot-starter-security-oauth2-resource-server` | `spring-boot-starter-oauth2-resource-server` | Nom du starter avec Spring Boot 3.5 (l'autre est celui de Spring Boot 4) |
+| Keycloak sur 8080 ou 8089 | 8089 | 8080 est le port du monolithe |
+
+### 1. Démarrer Keycloak
+Avec Docker :
+```powershell
+docker run -d --name keycloak -p 127.0.0.1:8089:8080 -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin quay.io/keycloak/keycloak:26.4.0 start-dev
+```
+Ou sans Docker, depuis le dossier de Keycloak :
+```powershell
+.\bin\kc.bat start-dev --http-port=8089
+```
+
+### 2. Configurer Keycloak (http://localhost:8089)
+1. **Manage realms > Create realm** : `JobBoardKeycloack` (respecter l'orthographe, elle figure dans `issuer-uri`).
+2. **Clients > Create client** : OpenID Connect, Client ID `gateway`.
+3. **Capability config** : Client authentication **On**, Standard flow et **Service accounts roles** cochés.
+4. **Login settings** : Root URL et Home URL `http://localhost:8086`. Admin URL (même valeur) se remplit ensuite dans
+   l'onglet Settings du client.
+5. **Clients > gateway > Credentials** : copier le Client Secret.
+
+### 3. Tester
+Démarrer Eureka, candidat, puis gateway. Quand CANDIDAT et GATEWAY sont visibles dans Eureka, importer
+`docs/Atelier_Keycloak.postman_collection.json` dans Postman, renseigner la variable `client_secret` de la collection
+et lancer les requêtes dans l'ordre. Ne pas committer le secret.
+
+| Requête | Réponse attendue |
+|---|---|
+| `GET /api/candidates` sans token | 401 |
+| `POST` sur le `token_endpoint` (Client Credentials) | 200 et `access_token` |
+| `GET /api/candidates` avec le token | 200 |
+
+**Conséquence** : toutes les routes de la Gateway exigent un token, y compris `/swagger-ui.html` et la collection de
+l'atelier 6. Le Swagger de chaque service reste accessible sur son propre port.
+
 ## Tests
 ```powershell
 .\mvnw.cmd -f job/pom.xml test     # idem pour eureka, candidat, candidature
@@ -269,4 +339,5 @@ Meeting : `npm test`. Notification : `pip install -r requirements-dev.txt`, puis
 ## Limites
 - La Gateway ne route que Candidat et Job : Candidature, Meeting et Notification s'appellent encore sur leur propre port.
 - Supprimer un candidat ou une offre ne supprime pas ses candidatures : lire une telle candidature répond 404.
+- Seule la Gateway vérifie le token : un service appelé directement sur son port (8081, 8082...) reste ouvert.
 - Actuator est ouvert sans authentification : acceptable en local, à protéger en production.

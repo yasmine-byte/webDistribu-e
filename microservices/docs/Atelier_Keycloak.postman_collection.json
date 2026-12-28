@@ -1,0 +1,173 @@
+{
+ "info": {
+  "name": "Atelier Keycloak",
+  "description": "Chapitre 8 : accès à la Gateway (port 8086) avec un token Keycloak. Renseigner la variable client_secret avant de lancer.",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "item": [
+  {
+   "name": "1. Candidats sans token (401)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test(\"Statut 401\", function () {",
+       "    pm.response.to.have.status(401);",
+       "});"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "auth": {
+     "type": "noauth"
+    },
+    "method": "GET",
+    "header": [],
+    "url": {
+     "raw": "{{gateway}}/api/candidates",
+     "host": [
+      "{{gateway}}"
+     ],
+     "path": [
+      "api",
+      "candidates"
+     ]
+    }
+   },
+   "response": []
+  },
+  {
+   "name": "2. Obtenir un token (Client Credentials)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test(\"Statut 200\", function () {",
+       "    pm.response.to.have.status(200);",
+       "});",
+       "pm.collectionVariables.set(\"access_token\", pm.response.json().access_token);"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "auth": {
+     "type": "basic",
+     "basic": [
+      {
+       "key": "username",
+       "value": "{{client_id}}",
+       "type": "string"
+      },
+      {
+       "key": "password",
+       "value": "{{client_secret}}",
+       "type": "string"
+      }
+     ]
+    },
+    "method": "POST",
+    "header": [],
+    "body": {
+     "mode": "urlencoded",
+     "urlencoded": [
+      {
+       "key": "grant_type",
+       "value": "client_credentials",
+       "type": "text"
+      }
+     ]
+    },
+    "url": {
+     "raw": "{{keycloak}}/realms/{{realm}}/protocol/openid-connect/token",
+     "host": [
+      "{{keycloak}}"
+     ],
+     "path": [
+      "realms",
+      "{{realm}}",
+      "protocol",
+      "openid-connect",
+      "token"
+     ]
+    }
+   },
+   "response": []
+  },
+  {
+   "name": "3. Candidats avec token (200)",
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test(\"Statut 200\", function () {",
+       "    pm.response.to.have.status(200);",
+       "});",
+       "pm.test(\"Le corps est une liste\", function () {",
+       "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+       "});"
+      ]
+     }
+    }
+   ],
+   "request": {
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{access_token}}",
+       "type": "string"
+      }
+     ]
+    },
+    "method": "GET",
+    "header": [],
+    "url": {
+     "raw": "{{gateway}}/api/candidates",
+     "host": [
+      "{{gateway}}"
+     ],
+     "path": [
+      "api",
+      "candidates"
+     ]
+    }
+   },
+   "response": []
+  }
+ ],
+ "variable": [
+  {
+   "key": "gateway",
+   "value": "http://localhost:8086"
+  },
+  {
+   "key": "keycloak",
+   "value": "http://localhost:8089"
+  },
+  {
+   "key": "realm",
+   "value": "JobBoardKeycloack"
+  },
+  {
+   "key": "client_id",
+   "value": "gateway"
+  },
+  {
+   "key": "client_secret",
+   "value": ""
+  },
+  {
+   "key": "access_token",
+   "value": ""
+  }
+ ]
+}
