@@ -459,7 +459,8 @@ foreach ($m in "eureka","candidat","job","candidature","gateway") { .\mvnw.cmd -
 docker compose up -d --build
 docker compose ps
 ```
-Les cinq services Java mettent environ une minute à apparaître dans http://localhost:8761 (sauf eureka, qui est le serveur).
+Le premier démarrage peut prendre plusieurs minutes, surtout pour Keycloak : attendre que http://localhost:8089 s'ouvre et que
+CANDIDAT, JOB, CANDIDATURE et GATEWAY soient UP dans http://localhost:8761 avant de tester.
 
 ### 2. Préparer Keycloak
 Le fichier du realm contient les clients, les rôles et les utilisateurs, mais **ni mot de passe ni secret**. Une seule fois,
