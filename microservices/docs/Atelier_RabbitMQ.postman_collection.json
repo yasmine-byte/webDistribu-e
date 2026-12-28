@@ -1,0 +1,74 @@
+{
+  "info": {
+    "name": "Atelier RabbitMQ - Communication asynchrone",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1 - Creer une offre (candidat demarre)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8082/api/jobs",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Développeur Java\",\n  \"description\": \"Développement de microservices\",\n  \"available\": true,\n  \"date\": \"2026-11-16\",\n  \"categoryId\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 - Creer une offre (candidat arrete)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8082/api/jobs",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Développeur Angular\",\n  \"description\": \"Développement de microservices\",\n  \"available\": true,\n  \"date\": \"2026-11-16\",\n  \"categoryId\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

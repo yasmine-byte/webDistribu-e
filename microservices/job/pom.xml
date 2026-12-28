@@ -60,6 +60,12 @@
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
         </dependency>
 
+        <!-- Spring AMQP: communication with RabbitMQ -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+
         <!-- Actuator: /actuator/health, /info, /metrics, /loggers -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

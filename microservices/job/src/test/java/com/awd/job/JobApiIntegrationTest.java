@@ -2,17 +2,23 @@ package com.awd.job;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Runs against in-memory H2 (see src/test/resources/application.properties), no MySQL needed. */
+/** Runs against in-memory H2 (see src/test/resources/application.properties), no MySQL and no RabbitMQ needed. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -23,6 +29,9 @@ class JobApiIntegrationTest {
 
     @Autowired
     private ObjectMapper mapper;
+
+    @MockitoBean
+    private RabbitTemplate rabbitTemplate;
 
     private long createAndGetId(String url, String body) throws Exception {
         String json = mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(body))
@@ -52,6 +61,20 @@ class JobApiIntegrationTest {
                 .andExpect(jsonPath("$.date").value("2026-09-01"))
                 .andExpect(jsonPath("$.available").value(true))
                 .andExpect(jsonPath("$.category.id").value(cat));
+    }
+
+    @Test
+    void creatingAJobPublishesANotification() throws Exception {
+        job("Java Developer", true, "2026-09-01", category("Dev"));
+        verify(rabbitTemplate).convertAndSend("jobQueue", "Nouvelle offre disponible : Java Developer");
+    }
+
+    @Test
+    void refusedJobPublishesNothing() throws Exception {
+        mvc.perform(post("/api/jobs").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"X\",\"available\":true,\"date\":\"2026-09-01\",\"categoryId\":999}"))
+                .andExpect(status().isNotFound());
+        verify(rabbitTemplate, never()).convertAndSend(anyString(), any(Object.class));
     }
 
     @Test
